@@ -14,8 +14,8 @@ Functions:
 - Display Animation with GUI
 - Display Animation Timeline
 - Display Animation Layers 
-- Export Animation Document file (and posibly export video as encoded mp4)
+- Export Animation Document file (and posibly export video as an encoded mp4)
 
 Non-Functions:
-- display app windows and UI 
-- use device memory chache to display animation frames 
+- display app windows and UI so that it scales properly on different screen sizes
+- use device memory chache to display animation frames  (limit to 10 image layers and 100 animation frames)
