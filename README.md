@@ -6,7 +6,9 @@ Software Summary:
 This Project will be an animation software that offers assistance tools to speed up and optimize the animation workflow. 
 
 Inteded User /  Stakeholder:
+
 Animation Studio
+
 Individual Animator / student / or hobiest 
 
 Our team will be using the Agile Development Method
