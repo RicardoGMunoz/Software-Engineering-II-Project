@@ -1,13 +1,5 @@
-'''
-Software Eng II
-Group Project
-Animation Software
-'''
-# Import PySide6 (Qt) for GUI and Pillow for Image Processing
 import sys
-
 from PIL import Image
-
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap, QPainter
 from PySide6.QtWidgets import (
