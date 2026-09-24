@@ -1,0 +1,511 @@
+from PIL import Image
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import (
+    QImage,
+    QPainter,
+    QPixmap,
+)
+from PySide6.QtWidgets import QWidget
+
+
+# ============================================================
+# LAYER
+# ============================================================
+
+class Layer:
+    """
+    Basic image layer.
+
+    For now a layer is simply a PIL RGBA image.
+    """
+
+    def __init__(
+        self,
+        width=800,
+        height=600,
+        color=(255, 255, 255, 255)
+    ):
+
+        self.name = "Layer 1"
+
+        self.visible = True
+
+        self.image = Image.new(
+            "RGBA",
+            (width, height),
+            color
+        )
+
+
+# ============================================================
+# DOCUMENT
+# ============================================================
+
+class Document:
+    """
+    Contains the artwork.
+
+    This is intentionally basic for now.
+    """
+
+    def __init__(self):
+
+        self.width = 800
+        self.height = 600
+
+        self.layers = []
+
+        # Create initial layer.
+        first_layer = Layer(
+            self.width,
+            self.height,
+            (255, 255, 255, 255)
+        )
+
+        self.layers.append(
+            first_layer
+        )
+
+        self.current_layer = (
+            first_layer
+        )
+
+    def add_layer(self):
+
+        layer = Layer(
+            self.width,
+            self.height,
+            (0, 0, 0, 0)
+        )
+
+        layer.name = (
+            f"Layer {len(self.layers) + 1}"
+        )
+
+        self.layers.append(
+            layer
+        )
+
+        self.current_layer = layer
+
+        return layer
+
+
+# ============================================================
+# CANVAS
+# ============================================================
+
+class Canvas(QWidget):
+    """
+    Displays the current document.
+
+    Handles:
+    - drawing the image
+    - zoom
+    - navigation
+    - converting mouse coordinates
+    - forwarding mouse events to tools
+    """
+
+    def __init__(self, document):
+
+        super().__init__()
+
+        self.document = document
+
+        self.setMinimumSize(
+            1,
+            1
+        )
+
+        self.setStyleSheet(
+            "background-color: #303030;"
+            "border: 1px solid #555;"
+        )
+
+        # ----------------------------------------------------
+        # Zoom
+        # ----------------------------------------------------
+
+        self.zoom = 1.0
+
+        self.min_zoom = 0.1
+        self.max_zoom = 10.0
+
+        # ----------------------------------------------------
+        # Pan
+        # ----------------------------------------------------
+
+        self.pan_x = 0
+        self.pan_y = 0
+
+        # ----------------------------------------------------
+        # Pixmap
+        # ----------------------------------------------------
+
+        self.pixmap_original = None
+
+        # ----------------------------------------------------
+        # Current Tool
+        # ----------------------------------------------------
+
+        self.current_tool = None
+
+        # Used by middle mouse navigation.
+        self.middle_pan = False
+
+        self.middle_pan_position = None
+
+        # Create initial pixmap.
+        self.update_pixmap()
+
+    # ========================================================
+    # TOOL
+    # ========================================================
+
+    def set_tool(self, tool):
+
+        self.current_tool = tool
+
+        self.setCursor(
+            Qt.ArrowCursor
+        )
+
+    # ========================================================
+    # IMAGE
+    # ========================================================
+
+    def update_pixmap(self):
+
+        """
+        Combines the visible layers into one image
+        and converts it into a QPixmap for display.
+        """
+
+        composite = Image.new(
+            "RGBA",
+            (
+                self.document.width,
+                self.document.height
+            ),
+            (0, 0, 0, 0)
+        )
+
+        # Draw layers from bottom to top.
+        for layer in self.document.layers:
+
+            if not layer.visible:
+                continue
+
+            composite.alpha_composite(
+                layer.image
+            )
+
+        # Convert PIL image to QImage.
+        image = composite.convert(
+            "RGBA"
+        )
+
+        self.qimage = QImage(
+            image.tobytes(
+                "raw",
+                "RGBA"
+            ),
+            image.width,
+            image.height,
+            QImage.Format_RGBA8888
+        )
+
+        # Copy the QImage so it owns its memory.
+        self.pixmap_original = (
+            QPixmap.fromImage(
+                self.qimage.copy()
+            )
+        )
+
+        self.update()
+
+    # ========================================================
+    # COORDINATES
+    # ========================================================
+
+    def canvas_to_image(self, position):
+
+        if self.pixmap_original is None:
+            return None
+
+        image_x = (
+            position.x() - self.pan_x
+        ) / self.zoom
+
+        image_y = (
+            position.y() - self.pan_y
+        ) / self.zoom
+
+        if (
+            image_x < 0
+            or image_y < 0
+            or image_x >= self.document.width
+            or image_y >= self.document.height
+        ):
+            return None
+
+        return (
+            int(image_x),
+            int(image_y)
+        )
+
+    # ========================================================
+    # CENTER IMAGE
+    # ========================================================
+
+    def center_image(self):
+
+        if self.pixmap_original is None:
+            return
+
+        image_width = (
+            self.pixmap_original.width()
+            * self.zoom
+        )
+
+        image_height = (
+            self.pixmap_original.height()
+            * self.zoom
+        )
+
+        self.pan_x = (
+            self.width() - image_width
+        ) / 2
+
+        self.pan_y = (
+            self.height() - image_height
+        ) / 2
+
+        self.update()
+
+    # ========================================================
+    # ZOOM
+    # ========================================================
+
+    def wheelEvent(self, event):
+
+        if self.pixmap_original is None:
+            return
+
+        mouse_pos = event.position()
+
+        mouse_x = mouse_pos.x()
+        mouse_y = mouse_pos.y()
+
+        old_zoom = self.zoom
+
+        delta = event.angleDelta().y()
+
+        if delta > 0:
+            self.zoom *= 1.1
+
+        elif delta < 0:
+            self.zoom /= 1.1
+
+        self.zoom = max(
+            self.min_zoom,
+            min(
+                self.zoom,
+                self.max_zoom
+            )
+        )
+
+        if self.zoom == old_zoom:
+            event.accept()
+            return
+
+        # Find the image coordinate underneath
+        # the mouse before changing the zoom.
+        image_x = (
+            mouse_x - self.pan_x
+        ) / old_zoom
+
+        image_y = (
+            mouse_y - self.pan_y
+        ) / old_zoom
+
+        # Move the image so the same image point
+        # remains underneath the mouse.
+        self.pan_x = (
+            mouse_x
+            - image_x * self.zoom
+        )
+
+        self.pan_y = (
+            mouse_y
+            - image_y * self.zoom
+        )
+
+        self.update()
+
+        event.accept()
+
+    # ========================================================
+    # MOUSE PRESS
+    # ========================================================
+
+    def mousePressEvent(self, event):
+
+        # Middle mouse always pans.
+        #
+        # This means middle mouse continues to work
+        # regardless of which tool is selected.
+        if event.button() == Qt.MiddleButton:
+
+            self.middle_pan = True
+
+            self.middle_pan_position = (
+                event.position().toPoint()
+            )
+
+            self.setCursor(
+                Qt.ClosedHandCursor
+            )
+
+            event.accept()
+
+            return
+
+        # Send left mouse events to the selected tool.
+        if self.current_tool:
+
+            self.current_tool.mouse_press(
+                event
+            )
+
+        event.accept()
+
+    # ========================================================
+    # MOUSE MOVE
+    # ========================================================
+
+    def mouseMoveEvent(self, event):
+
+        # Middle mouse panning.
+        if self.middle_pan:
+
+            current_position = (
+                event.position().toPoint()
+            )
+
+            movement = (
+                current_position
+                - self.middle_pan_position
+            )
+
+            self.pan_x += movement.x()
+            self.pan_y += movement.y()
+
+            self.middle_pan_position = (
+                current_position
+            )
+
+            self.update()
+
+            event.accept()
+
+            return
+
+        # Send movement to selected tool.
+        if self.current_tool:
+
+            self.current_tool.mouse_move(
+                event
+            )
+
+        event.accept()
+
+    # ========================================================
+    # MOUSE RELEASE
+    # ========================================================
+
+    def mouseReleaseEvent(self, event):
+
+        # Middle mouse navigation.
+        if event.button() == Qt.MiddleButton:
+
+            self.middle_pan = False
+
+            self.middle_pan_position = None
+
+            self.setCursor(
+                Qt.ArrowCursor
+            )
+
+            event.accept()
+
+            return
+
+        # Send release to selected tool.
+        if self.current_tool:
+
+            self.current_tool.mouse_release(
+                event
+            )
+
+        event.accept()
+
+    # ========================================================
+    # PAINT
+    # ========================================================
+
+    def paintEvent(self, event):
+
+        painter = QPainter(self)
+
+        # Background.
+        painter.fillRect(
+            self.rect(),
+            Qt.darkGray
+        )
+
+        if self.pixmap_original is None:
+
+            painter.end()
+
+            return
+
+        width = int(
+            self.pixmap_original.width()
+            * self.zoom
+        )
+
+        height = int(
+            self.pixmap_original.height()
+            * self.zoom
+        )
+
+        scaled_pixmap = (
+            self.pixmap_original.scaled(
+                width,
+                height,
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation
+            )
+        )
+
+        painter.drawPixmap(
+            int(self.pan_x),
+            int(self.pan_y),
+            scaled_pixmap
+        )
+
+        painter.end()
+
+    # ========================================================
+    # RESIZE
+    # ========================================================
+
+    def resizeEvent(self, event):
+
+        # Don't recenter when the window is resized.
+        # This preserves the user's current view.
+
+        super().resizeEvent(event)
