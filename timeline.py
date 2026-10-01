@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, QTimer
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -43,6 +43,14 @@ class Timeline(QWidget):
         # Index of the currently selected frame.
         self.current_frame = 0
 
+        #Playback
+
+        self.play_timer = QTimer(self)
+
+        self.play_timer.timeout.connect(
+            self.play_next_frame
+        )
+
         # ----------------------------------------------------
         # Layout
         # ----------------------------------------------------
@@ -61,6 +69,12 @@ class Timeline(QWidget):
 
         self.add_button = QPushButton("Add Frame")
         self.delete_button = QPushButton("Delete Frame")
+        self.left_button = QPushButton("Left")
+        self.play_button = QPushButton("Play")
+        self.right_button = QPushButton("Right")
+        self.pause_button = QPushButton("Pause")
+        self.stop_button = QPushButton("Stop")
+
 
         controls_layout.addWidget(
             self.add_button
@@ -68,6 +82,26 @@ class Timeline(QWidget):
 
         controls_layout.addWidget(
             self.delete_button
+        )
+
+        controls_layout.addWidget(
+            self.left_button
+        )
+
+        controls_layout.addWidget(
+            self.play_button
+        )
+
+        controls_layout.addWidget(
+            self.right_button
+        )
+
+        controls_layout.addWidget(
+            self.pause_button
+        )
+
+        controls_layout.addWidget(
+            self.stop_button
         )
 
         controls_layout.addStretch()
@@ -86,6 +120,26 @@ class Timeline(QWidget):
 
         self.delete_button.clicked.connect(
             self.delete_frame
+        )
+
+        self.left_button.clicked.connect(
+            self.move_left
+        )
+
+        self.play_button.clicked.connect(
+            self.play_frames
+        )
+
+        self.right_button.clicked.connect(
+            self.move_right
+        )
+
+        self.pause_button.clicked.connect(
+            self.pause_frames
+        )
+
+        self.stop_button.clicked.connect(
+            self.stop_frames
         )
 
         # ----------------------------------------------------
@@ -160,6 +214,81 @@ class Timeline(QWidget):
             return
 
         self.current_frame = frame_index
+
+        self.refresh()
+
+        self.frame_changed.emit(
+            self.current_frame
+        )
+
+    def move_left(self):
+        """
+        Moves to the frame on the left of the current frame
+        """
+
+        self.current_frame -= 1
+
+        if self.current_frame < 0:
+            self.current_frame = len(self.frames) - 1
+
+        self.refresh()
+
+        self.frame_changed.emit(
+            self.current_frame
+        )
+    
+
+    def play_frames(self):
+       "Plays one frame at a time"
+
+       if len(self.frames) <= 1:
+           return
+
+       if self.play_timer.isActive():
+           return
+
+       self.play_timer.start(100)
+
+    def play_next_frame(self):
+        "Advance to next frame during playback"
+
+        self.current_frame += 1
+
+        if self.current_frame >= len(self.frames):
+            self.current_frame = 0
+
+        self.refresh()
+
+        self.frame_changed.emit(
+            self.current_frame
+        )
+        
+    def move_right(self):
+        "Moves to the frame on the right of the current frame"
+
+        self.current_frame += 1
+
+        if self.current_frame >= len(self.frames):
+            self.current_frame = 0 
+        
+        self.refresh()
+
+        self.frame_changed.emit(
+            self.current_frame
+        )
+
+    def pause_frames(self, frame_index): 
+        "Pause on current frame of the timeline"
+
+        if self.play_timer.isActive():
+            self.play_timer.stop()
+
+    def stop_frames(self, frame_index):
+        "Stops play feature and reset to the first frame of the timeline"
+
+        self.play_timer.stop()
+
+        self.current_frame = 0
 
         self.refresh()
 
