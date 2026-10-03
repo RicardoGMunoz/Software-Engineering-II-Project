@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from document import Canvas, Document
 from timeline import Timeline
 from tools import BrushTool, EraserTool, PanTool
+from layers import LayersPanel
 
 
 class AnimationEditor(QMainWindow):
@@ -82,6 +83,10 @@ class AnimationEditor(QMainWindow):
         self.timeline = Timeline()
 
         self.create_timeline_dock()
+
+        self.layers_panel = LayersPanel(self)
+
+        self.create_layers_dock()
 
         # ----------------------------------------------------
         # Center Canvas
@@ -177,6 +182,30 @@ class AnimationEditor(QMainWindow):
         self.addDockWidget(
             Qt.BottomDockWidgetArea,
             timeline_dock
+        )
+
+    def create_layers_dock(self):
+
+        layers_dock = QDockWidget(
+        "Layers",
+        self
+        )
+
+        layers_dock.setAllowedAreas(
+        Qt.RightDockWidgetArea
+        )
+
+        layers_dock.setMinimumWidth(
+        210
+        )
+
+        layers_dock.setWidget(
+        self.layers_panel
+        )
+
+        self.addDockWidget(
+        Qt.RightDockWidgetArea,
+        layers_dock
         )
 
 
