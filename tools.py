@@ -2,7 +2,6 @@ from PIL import ImageDraw
 
 from PySide6.QtCore import Qt
 
-
 class Tool:
     """
     Base class for canvas tools.
@@ -39,16 +38,11 @@ class BrushTool(Tool):
         super().__init__(canvas)
 
         self.size = 5
-
-        # RGBA
-        self.color = (
-            0,
-            0,
-            0,
-            255
-        )
-
+        self.color = (0, 0, 0, 255) # RGBA
         self.is_drawing = False
+
+    def set_color(self, color):
+        self.color = color
 
     def mouse_press(self, event):
 
@@ -111,7 +105,6 @@ class BrushTool(Tool):
         )
 
         self.canvas.update_pixmap()
-
 
 # ============================================================
 # ERASER

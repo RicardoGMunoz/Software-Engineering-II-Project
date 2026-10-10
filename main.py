@@ -1,13 +1,18 @@
 import sys
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
     QToolBar,
     QPushButton,
     QDockWidget,
+    QWidget,
+    QColorDialog,
+    QVBoxLayout,
+    QLabel,
 )
+from PySide6.QtGui import QColor
 
 from document import Canvas, Document
 from timeline import Timeline
@@ -77,6 +82,12 @@ class AnimationEditor(QMainWindow):
         self.create_toolbar()
 
         # ----------------------------------------------------
+        # Color Picker
+        # ----------------------------------------------------
+        self.color_picker = ColorPicker(self)
+        self.create_color_dock()
+
+        # ----------------------------------------------------
         # Timeline
         # ----------------------------------------------------
 
@@ -87,6 +98,12 @@ class AnimationEditor(QMainWindow):
         self.layers_panel = LayersPanel(self)
 
         self.create_layers_dock()
+
+
+        # Connect color to brush
+        self.color_picker.color_changed.connect(
+            self.brush_tool.set_color
+        )
 
         # ----------------------------------------------------
         # Center Canvas
@@ -161,6 +178,23 @@ class AnimationEditor(QMainWindow):
         )
 
     # --------------------------------------------------------
+    # Color Dock
+    # --------------------------------------------------------
+    def create_color_dock(self):
+        color_dock = QDockWidget("Color Picker", self)
+
+        color_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea)
+
+        color_dock.setMinimumWidth(200)
+
+        color_dock.setWidget(self.color_picker)
+
+        self.addDockWidget(
+            Qt.DockWidgetArea.LeftDockWidgetArea,
+            color_dock
+        )
+
+    # --------------------------------------------------------
     # Timeline Dock
     # --------------------------------------------------------
 
@@ -208,6 +242,72 @@ class AnimationEditor(QMainWindow):
         layers_dock
         )
 
+# ============================================================
+# Color Picker Class
+# ============================================================
+class ColorPicker(QWidget):
+
+    color_changed = Signal(object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        self.selected_color = QColor("#000000")
+
+        self.button = QPushButton("Choose Color")
+        self.color_preview = QLabel(" #000000")
+
+        self.color_preview.setAlignment(
+            Qt.AlignmentFlag.AlignHCenter
+        )
+        self.color_preview.setMinimumHeight(40)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.button)
+        layout.addWidget(self.color_preview)
+        layout.addStretch()
+
+        self.button.clicked.connect(self.select_color)
+        self.update_preview()
+
+    def select_color(self):
+        color = QColorDialog.getColor(
+            self.selected_color,
+            self,
+            "Choose Brush Color"
+        )
+
+        if not color.isValid():
+            return
+
+        self.selected_color = color
+        self.update_preview()
+
+        # Convert QColor to RGBA for Pillow
+        rgba = (
+            color.red(),
+            color.green(),
+            color.blue(),
+            color.alpha()
+        )
+
+        self.color_changed.emit(rgba)
+
+    def update_preview(self):
+        color_name = self.selected_color.name()
+
+        self.color_preview.setText(color_name)
+        self.color_preview.setStyleSheet(
+            f"""
+            background-color: {color_name};
+            color: {
+                "white"
+                if self.selected_color.lightness() < 128
+                else "black"
+            };
+            border: 1px solid grey;
+            """
+        )
 
 # ============================================================
 # START APPLICATION
