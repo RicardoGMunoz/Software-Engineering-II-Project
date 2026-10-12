@@ -168,9 +168,10 @@ class Canvas(QWidget):
 
         self.current_tool = tool
 
-        self.setCursor(
-            Qt.ArrowCursor
-        )
+        if hasattr(tool, "update_cursor"):
+            tool.update_cursor()
+        else:
+            self.setCursor(Qt.ArrowCursor)
 
     # ========================================================
     # IMAGE
@@ -342,6 +343,10 @@ class Canvas(QWidget):
             mouse_y
             - image_y * self.zoom
         )
+
+        # Reset Brush Cursor
+        if hasattr(self.current_tool, "update_cursor"):
+            self.current_tool.update_cursor()
 
         self.update()
 

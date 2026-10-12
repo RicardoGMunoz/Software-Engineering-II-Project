@@ -1,6 +1,7 @@
 from PIL import ImageDraw
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QCursor, QPixmap, QPainter, QPen, QColor
 
 class Tool:
     """
@@ -41,8 +42,42 @@ class BrushTool(Tool):
         self.color = (0, 0, 0, 255) # RGBA
         self.is_drawing = False
 
+        self.last_position = None
+
     def set_color(self, color):
         self.color = color
+
+    def set_size(self, size):
+        self.size = max(1, int(size))
+        self.update_cursor() # cursor size changes with brush size
+
+    def update_cursor(self):
+        # Cursor diameter in screen pixels
+        diameter = max(3, round (self.size * self.canvas.zoom))
+
+        # Cursor size cap 
+        diameter = min(diameter, 128)
+
+        pixmap = QPixmap(diameter + 4, diameter +4)
+        pixmap.fill(Qt.transparent)
+
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Black Outline
+        painter.setPen(QPen(QColor(0, 0, 0, 220), 3))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawEllipse(2, 2, diameter, diameter)
+
+        # White inner line
+        painter.setPen(QPen(QColor(255, 255, 255, 230), 1))
+        painter.drawEllipse(2, 2, diameter, diameter)
+
+        painter.end()
+
+        self.canvas.setCursor(
+            QCursor(pixmap, pixmap.width() // 2, pixmap.height() // 2)
+        )
 
     def mouse_press(self, event):
 
@@ -50,6 +85,7 @@ class BrushTool(Tool):
             return
 
         self.is_drawing = True
+        self.last_position = None
 
         self.draw(
             event.position().toPoint()
@@ -69,6 +105,7 @@ class BrushTool(Tool):
         if event.button() == Qt.LeftButton:
 
             self.is_drawing = False
+            self.last_position = None
 
     def draw(self, position):
 
@@ -79,6 +116,7 @@ class BrushTool(Tool):
         )
 
         if image_position is None:
+            self.last_position = None
             return
 
         x, y = image_position
@@ -94,15 +132,48 @@ class BrushTool(Tool):
 
         radius = self.size / 2
 
-        draw.ellipse(
-            (
-                x - radius,
-                y - radius,
-                x + radius,
-                y + radius,
-            ),
-            fill=self.color
-        )
+        # First Point: single dabs from brush
+        if self.last_position is None: 
+            draw.ellipse(
+                (
+                    x - radius,
+                    y - radius,
+                    x + radius,
+                    y + radius,
+                ),
+                fill=self.color
+            )
+
+        else:
+            # Fill the gaps between brush points
+            last_x, last_y = self.last_position
+
+            distance = (
+                (x - last_x) ** 2
+                + (y - last_y) ** 2
+            ) ** 0.5
+
+            # Place brush dabs no larger than half the brush diameter
+            spacing = max(1.0, self.size * 0.5)
+            steps = max(1, int(distance / spacing))
+
+            for i in range(1, steps + 1):
+                t = i / steps
+
+                px = round(last_x + (x - last_x) * t)
+                py = round(last_y + (y - last_y) * t)
+
+                draw.ellipse(
+                    (
+                        px - radius,
+                        py - radius,
+                        px + radius,
+                        py + radius,
+                    ),
+                    fill=self.color
+                )
+
+        self.last_position = (x,y)
 
         self.canvas.update_pixmap()
 
