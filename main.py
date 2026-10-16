@@ -88,6 +88,12 @@ class AnimationEditor(QMainWindow):
 
         self.create_layers_dock()
 
+        self.timeline.set_document(
+            self.document,
+            self.canvas,
+            self.layers_panel,
+        )
+
         # ----------------------------------------------------
         # Center Canvas
         # ----------------------------------------------------

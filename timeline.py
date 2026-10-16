@@ -4,9 +4,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
     QPushButton,
-    QLabel,
 )
 
+from copy import deepcopy
+
+from PIL import Image
 
 class Timeline(QWidget):
     """
@@ -29,6 +31,8 @@ class Timeline(QWidget):
     # This signal tells the rest of the application
     # that the selected frame has changed.
     frame_changed = Signal(int)
+    frame_added = Signal(int)
+    frame_deleted = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -42,6 +46,11 @@ class Timeline(QWidget):
 
         # Index of the currently selected frame.
         self.current_frame = 0
+
+        self.document = None
+        self.canvas = None
+        self.layers_panel = None
+        self.frame_artwork = []
 
         #Playback
 
@@ -148,6 +157,142 @@ class Timeline(QWidget):
 
         self.refresh()
 
+     # ========================================================
+    # Document Connection
+    # ========================================================
+
+    def set_document(self, document, canvas, layers_panel = None):
+        """
+        Connect timeline to existin application
+        """
+
+        self.document = document
+        self.canvas = canvas
+        self.layers_panel = layers_panel
+
+        self.frame_artwork = [
+            self.capture_frame()
+        ]
+
+        self.current_frame = 0
+
+    # ========================================================
+    # Artwork Storage
+    # ========================================================
+
+    def capture_frame(self):
+        """
+        Copy current frame's layers and images
+        """
+
+        if self.document is None:
+            return None
+
+        saved_layers = []
+        current_layer_index = 0
+
+        for index, layer in enumerate(self.document.layers):
+            saved_layers.append({
+                "name": layer.name,
+                "visible": layer.visible,
+                "image": layer.image.copy(),
+            })
+
+            if layer is self.document.current_layer:
+                current_layer_index = index
+
+        return {
+            "layers": saved_layers,
+            "current_layer_index": current_layer_index,
+        }
+
+    def create_blank_frame(self):
+
+        if self.document is None:
+            return None
+
+        image = Image.new(
+            "RGBA",
+            (
+                self.document.width,
+                self.document.height
+            ),
+            (255,255,255,255),
+        )
+
+        return {
+            "layers": [{
+                "name": "Layer 1",
+                "visible": True,
+                "image": image,
+            }],
+            "current_layer_index": 0
+        }
+
+    def save_current_frame(self):
+        """Save edits to the currently selected frame."""
+
+        if (
+            self.document is not None
+            and 0 <= self.current_frame < len(self.frame_artwork)
+        ):
+            self.frame_artwork[self.current_frame] = (
+                self.capture_frame()
+            )
+
+    def restore_frame(self, frame_index):
+        """Restore the selected frame into the existing document."""
+
+        if self.document is None or self.canvas is None:
+            return
+
+        if not 0 <= frame_index < len(self.frame_artwork):
+            return
+
+        artwork = self.frame_artwork[frame_index]
+        restored_layers = []
+
+        # Rebuild layers using the existing Layer class.
+        # document.py itself is not changed.
+        from document import Layer
+
+        for saved_layer in artwork["layers"]:
+
+            layer = Layer(
+                self.document.width,
+                self.document.height,
+                (0, 0, 0, 0),
+            )
+
+            layer.name = saved_layer["name"]
+            layer.visible = saved_layer["visible"]
+            layer.image = saved_layer["image"].copy()
+
+            restored_layers.append(layer)
+
+        # Update the existing document's layer list.
+        self.document.layers[:] = restored_layers
+
+        if restored_layers:
+            layer_index = artwork["current_layer_index"]
+            layer_index = max(
+                0,
+                min(layer_index, len(restored_layers) - 1),
+            )
+
+            self.document.current_layer = restored_layers[layer_index]
+
+        self.current_frame = frame_index
+
+        self.canvas.update_pixmap()
+
+        # Refresh the layer panel if it exposes refresh().
+        if callable(getattr(self.layers_panel, "refresh", None)):
+            self.layers_panel.refresh()
+
+        self.refresh()
+        self.frame_changed.emit(frame_index)
+
     # ========================================================
     # Frame Management
     # ========================================================
@@ -157,23 +302,26 @@ class Timeline(QWidget):
         Add a new frame after the current frame.
         """
 
-        new_frame_index = (
-            self.current_frame + 1
+        if self.document is None:
+            return
+
+        self.save_current_frame()
+
+        new_index = self.current_frame + 1
+
+        self.frame_artwork.insert(
+            new_index,
+            self.create_blank_frame(),
         )
 
-        self.frames.insert(
-            new_frame_index,
-            0
-        )
+        self.frames.insert(new_index, 0)
 
-        # Select the newly created frame.
-        self.current_frame = new_frame_index
+        self.current_frame = new_index
 
-        self.refresh()
+        self.frame_added.emit(new_index)
 
-        self.frame_changed.emit(
-            self.current_frame
-        )
+        self.restore_frame(new_index)
+
 
     def delete_frame(self):
         """
@@ -185,58 +333,46 @@ class Timeline(QWidget):
         if len(self.frames) <= 1:
             return
 
-        self.frames.pop(
-            self.current_frame
+        self.save_current_frame()
+
+        deleted_index = self.current_frame
+
+        self.frames.pop(deleted_index)
+        self.frame_artwork.pop(deleted_index)
+
+        self.frame_deleted.emit(deleted_index)
+
+        self.current_frame = min(
+            deleted_index,
+            len(self.frames) - 1,
         )
 
-        # Make sure current_frame still points
-        # to a valid frame.
-        if self.current_frame >= len(self.frames):
-            self.current_frame = (
-                len(self.frames) - 1
-            )
-
-        self.refresh()
-
-        self.frame_changed.emit(
-            self.current_frame
-        )
+        self.restore_frame(self.current_frame)
 
     def select_frame(self, frame_index):
         """
         Select a frame by its index.
         """
 
-        if frame_index < 0:
+        if not 0 <= frame_index < len(self.frames):
             return
 
-        if frame_index >= len(self.frames):
+        if frame_index == self.current_frame:
             return
 
-        self.current_frame = frame_index
-
-        self.refresh()
-
-        self.frame_changed.emit(
-            self.current_frame
-        )
+        self.save_current_frame()
+        self.restore_frame(frame_index)
 
     def move_left(self):
         """
         Moves to the frame on the left of the current frame
         """
+        if not self.frames:
+            return
 
-        self.current_frame -= 1
-
-        if self.current_frame < 0:
-            self.current_frame = len(self.frames) - 1
-
-        self.refresh()
-
-        self.frame_changed.emit(
-            self.current_frame
+        self.select_frame(
+            (self.current_frame - 1) % len(self.frames)
         )
-    
 
     def play_frames(self):
        "Plays one frame at a time"
@@ -247,54 +383,37 @@ class Timeline(QWidget):
        if self.play_timer.isActive():
            return
 
-       self.play_timer.start(100)
+       self.play_timer.start(round(1000/24))
 
     def play_next_frame(self):
         "Advance to next frame during playback"
 
-        self.current_frame += 1
+        if not self.frames:
+            return
 
-        if self.current_frame >= len(self.frames):
-            self.current_frame = 0
-
-        self.refresh()
-
-        self.frame_changed.emit(
-            self.current_frame
-        )
+        next_index = (self.current_frame + 1) % len(self.frames)
+        self.select_frame(next_index)
         
     def move_right(self):
         "Moves to the frame on the right of the current frame"
 
-        self.current_frame += 1
+        if not self.frames:
+            return
 
-        if self.current_frame >= len(self.frames):
-            self.current_frame = 0 
-        
-        self.refresh()
-
-        self.frame_changed.emit(
-            self.current_frame
+        self.select_frame(
+            (self.current_frame + 1) % len(self.frames)
         )
 
     def pause_frames(self, frame_index): 
         "Pause on current frame of the timeline"
 
-        if self.play_timer.isActive():
-            self.play_timer.stop()
+        self.play_timer.stop()
 
     def stop_frames(self, frame_index):
         "Stops play feature and reset to the first frame of the timeline"
 
         self.play_timer.stop()
-
-        self.current_frame = 0
-
-        self.refresh()
-
-        self.frame_changed.emit(
-            self.current_frame
-        )
+        self.select_frame(0)
 
     # ========================================================
     # UI
