@@ -84,7 +84,11 @@ class AnimationEditor(QMainWindow):
 
         self.create_timeline_dock()
 
-        self.layers_panel = LayersPanel(self)
+        self.layers_panel = LayersPanel(
+            self.document,
+            self.canvas,
+            self
+        )
 
         self.create_layers_dock()
 
