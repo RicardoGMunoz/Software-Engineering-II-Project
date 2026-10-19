@@ -1,15 +1,42 @@
-from PySide6.QtCore import Signal, QTimer
+from PySide6.QtCore import Signal, QTimer, Qt
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
     QPushButton,
+    QScrollArea,
 )
 
 from copy import deepcopy
 
 from PIL import Image
 
+class FramePrototype: 
+    """
+    Creates copies of existing frames
+    """
+
+    def __init__(self, artwork):
+        self.artwork = artwork
+
+    def clone(self): 
+
+        if self.artwork is None: 
+            return None
+
+        return {
+            "layers": [
+                {
+                    "name": layer["name"],
+                    "visible": layer["visible"],
+                    "image": layer["image"].copy(),
+                }
+                for layer in self.artwork["layers"]
+            ],
+            "current_layer_index":
+            self.artwork["current_layer_index"],
+        }
+        
 class Timeline(QWidget):
     """
     Basic animation timeline.
@@ -41,6 +68,8 @@ class Timeline(QWidget):
         # Frame Data
         # ----------------------------------------------------
 
+        self.max_frames = 100
+
         # Start with one frame.
         self.frames = [0]
 
@@ -64,20 +93,49 @@ class Timeline(QWidget):
         # Layout
         # ----------------------------------------------------
 
+        #Frames Scroll Area
+
         main_layout = QVBoxLayout(self)
 
-        # Frame buttons
-        self.frame_layout = QHBoxLayout()
+        self.frame_scroll = QScrollArea(self)
 
-        main_layout.addLayout(
-            self.frame_layout
+        self.frame_scroll.setWidgetResizable(False)
+
+        self.frame_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
         )
+
+        self.frame_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAlwaysOff
+        )
+
+        self.frame_scroll.setMinimumHeight(70)
+
+        self.frame_container = QWidget()
+
+        self.frame_layout = QHBoxLayout(
+            self.frame_container
+        )
+
+        self.frame_layout.setContentsMargins(4, 4, 4, 4)
+
+        self.frame_layout.setSpacing(5)
+
+        self.frame_layout.setSizeConstraint(
+            QHBoxLayout.SizeConstraint.SetFixedSize
+        )
+
+        self.frame_scroll.setWidget(self.frame_container)
+
+        main_layout.addWidget(self.frame_scroll)
+
 
         # Controls
         controls_layout = QHBoxLayout()
 
         self.add_button = QPushButton("Add Frame")
         self.delete_button = QPushButton("Delete Frame")
+        self.copy_button = QPushButton("Copy Frame")
         self.left_button = QPushButton("Left")
         self.play_button = QPushButton("Play")
         self.right_button = QPushButton("Right")
@@ -91,6 +149,10 @@ class Timeline(QWidget):
 
         controls_layout.addWidget(
             self.delete_button
+        )
+
+        controls_layout.addWidget(
+            self.copy_button
         )
 
         controls_layout.addWidget(
@@ -129,6 +191,10 @@ class Timeline(QWidget):
 
         self.delete_button.clicked.connect(
             self.delete_frame
+        )
+
+        self.copy_button.clicked.connect(
+            self.copy_frame
         )
 
         self.left_button.clicked.connect(
@@ -305,6 +371,9 @@ class Timeline(QWidget):
         if self.document is None:
             return
 
+        if len(self.frames) >= self.max_frames:
+            return
+
         self.save_current_frame()
 
         new_index = self.current_frame + 1
@@ -348,6 +417,46 @@ class Timeline(QWidget):
         )
 
         self.restore_frame(self.current_frame)
+
+    def copy_frame(self): 
+        """
+        Duplicate existing frame using Prototype Pattern
+        """
+
+        if self.document is None or not self.frame_artwork:
+            return
+
+        if len(self.frames) >= self.max_frames:
+            return
+
+        self.save_current_frame()
+
+        source_artwork = self.frame_artwork[self.current_frame]
+
+        prototype = FramePrototype(source_artwork)
+
+        cloned_artwork = prototype.clone()
+
+        if cloned_artwork is None:
+            return
+
+        new_index = self.current_frame + 1
+
+        self.frame_artwork.insert(
+            new_index,
+            cloned_artwork,
+        )
+
+        self.frames.insert(
+            new_index,
+            0,
+        )
+
+        self.current_frame = new_index
+
+        self.frame_added.emit(new_index)
+
+        self.restore_frame(new_index)
 
     def select_frame(self, frame_index):
         """
@@ -434,6 +543,8 @@ class Timeline(QWidget):
             if widget:
                 widget.deleteLater()
 
+        buttons = []
+
         # Create buttons for each frame.
         for index in range(len(self.frames)):
 
@@ -484,4 +595,13 @@ class Timeline(QWidget):
                 button
             )
 
-        self.frame_layout.addStretch()
+            buttons.append(button)
+
+        self.frame_layout.activate()
+
+        self.frame_container.adjustSize()
+
+        if buttons:
+            self.frame_scroll.ensureWidgetVisible(
+                buttons[self.current_frame]
+            )
