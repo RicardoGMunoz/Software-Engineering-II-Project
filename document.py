@@ -74,6 +74,10 @@ class Document:
             first_layer
         )
 
+        # When enabled, show only the active layer while editing it.
+        # Other layers remain stored and are not modified.
+        self.solo_current_layer = True
+
     def add_layer(self):
 
         layer = Layer(
@@ -123,8 +127,8 @@ class Canvas(QWidget):
         )
 
         self.setStyleSheet(
-            "background-color: #303030;"
-            "border: 1px solid #555;"
+            "background-color: white;"
+            "border: 1px solid #999;"
         )
 
         # ----------------------------------------------------
@@ -186,24 +190,30 @@ class Canvas(QWidget):
         and converts it into a QPixmap for display.
         """
 
+        # Use white as the canvas base so transparent parts of a layer
+        # remain easy to see while editing.
         composite = Image.new(
             "RGBA",
             (
                 self.document.width,
                 self.document.height
             ),
-            (0, 0, 0, 0)
+            (255, 255, 255, 255)
         )
 
-        # Draw layers from bottom to top.
-        for layer in self.document.layers:
+        if self.document.solo_current_layer:
+            # Isolate the selected layer. The other layers are hidden only
+            # for display; their image data is preserved unchanged.
+            layer = self.document.current_layer
+            if layer is not None and layer.visible:
+                composite.alpha_composite(layer.image)
+        else:
+            # Normal composite view: draw visible layers from bottom to top.
+            for layer in self.document.layers:
+                if not layer.visible:
+                    continue
 
-            if not layer.visible:
-                continue
-
-            composite.alpha_composite(
-                layer.image
-            )
+                composite.alpha_composite(layer.image)
 
         # Convert PIL image to QImage.
         image = composite.convert(
@@ -466,7 +476,7 @@ class Canvas(QWidget):
         # Background.
         painter.fillRect(
             self.rect(),
-            Qt.darkGray
+            Qt.white
         )
 
         if self.pixmap_original is None:
