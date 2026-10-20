@@ -56,12 +56,15 @@ class Document:
 
         self.layers = []
 
-        # Create initial layer.
+        # Create the background layer.
+
         first_layer = Layer(
             self.width,
             self.height,
-            (0, 0, 0, 0)
+            (255, 255, 255, 255)
         )
+
+        first_layer.name = "Background"
 
         self.layers.append(
             first_layer
@@ -189,7 +192,7 @@ class Canvas(QWidget):
                 self.document.width,
                 self.document.height
             ),
-            (255, 255, 255, 255)
+            (0, 0, 0, 0)
         )
 
         # Draw layers from bottom to top.
