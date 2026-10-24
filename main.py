@@ -12,7 +12,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QLabel,
 )
-from PySide6.QtGui import QColor
+from PySide6.QtGui import (
+    QColor,
+    QShortcut,
+    QKeySequence,
+)
 
 from document import Canvas, Document
 from timeline import Timeline
@@ -113,6 +117,16 @@ class AnimationEditor(QMainWindow):
             0,
             self.canvas.center_image
         )
+
+        # ----------------------------------------------------
+        # Undo and Redo Shortcut
+        # ----------------------------------------------------
+        unod_shortcut = QShortcut(QKeySequence("Ctrl+Z"), self)
+        unod_shortcut.activated.connect(self.canvas.undo)
+
+        redo_shortcut = QShortcut(QKeySequence("Ctrl+Shift+Z"), self)
+        redo_shortcut.activated.connect(self.canvas.redo)
+
 
     # --------------------------------------------------------
     # Toolbar

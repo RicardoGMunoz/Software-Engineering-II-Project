@@ -8,6 +8,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
+from memento import DocumentMemento
+from history import HistoryCaretaker
+
 
 # ============================================================
 # LAYER
@@ -91,6 +94,14 @@ class Document:
 
         return layer
 
+    def create_memento(self):
+        # Deep copy images
+        return DocumentMemento(self.layers)
+
+    def restore_memento(self, memento):
+        for layer, img in zip(self.layers, memento.layers):
+            layer.image = img.copy()
+
 
 # ============================================================
 # CANVAS
@@ -123,6 +134,14 @@ class Canvas(QWidget):
             "background-color: #303030;"
             "border: 1px solid #555;"
         )
+
+        # ----------------------------------------------------
+        # Undo History
+        # ----------------------------------------------------
+
+        self.history = HistoryCaretaker()
+        # Initial snapshot
+        self.history.save_state(self.document.create_memento())
 
         # ----------------------------------------------------
         # Zoom
@@ -256,6 +275,21 @@ class Canvas(QWidget):
             int(image_x),
             int(image_y)
         )
+
+    # ========================================================
+    # Undo and Redo 
+    # ========================================================
+    def undo(self):
+        memento = self.history.undo()
+        if memento:
+            self.document.restore_memento(memento)
+            self.update_pixmap()
+
+    def redo(self):
+        memento = self.history.redo()
+        if memento:
+            self.document.restore_memento(memento)
+            self.update_pixmap()
 
     # ========================================================
     # CENTER IMAGE

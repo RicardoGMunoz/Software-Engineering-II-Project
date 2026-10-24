@@ -107,6 +107,11 @@ class BrushTool(Tool):
             self.is_drawing = False
             self.last_position = None
 
+            # Save Memento after each brush stroke
+            self.canvas.history.save_state(
+                self.canvas.document.create_memento()
+            )
+
     def draw(self, position):
 
         image_position = (
