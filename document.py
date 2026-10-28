@@ -101,6 +101,7 @@ class Document:
 
         return layer
 
+    # Create snapshot for undo and redo
     def create_memento(self):
         # Deep copy images
         return DocumentMemento(self.layers)
@@ -138,8 +139,8 @@ class Canvas(QWidget):
         )
 
         self.setStyleSheet(
-            "background-color: white;"
-            "border: 1px solid #999;"
+            "background-color: #303030;"
+            "border: 1px solid #555;"
         )
 
         # ----------------------------------------------------
@@ -515,7 +516,7 @@ class Canvas(QWidget):
         # Background.
         painter.fillRect(
             self.rect(),
-            Qt.white
+            Qt.darkGray
         )
 
         if self.pixmap_original is None:
