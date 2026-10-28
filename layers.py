@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QScrollArea,
     QFrame,
+    QCheckBox,
 )
 
 
@@ -62,6 +63,12 @@ class LayersPanel(QWidget):
         self.new_layer_button.clicked.connect(self.add_layer)
         layout.addWidget(self.new_layer_button)
 
+        # Checked by default: selecting a layer isolates it for editing.
+        self.solo_checkbox = QCheckBox("Solo selected layer")
+        self.solo_checkbox.setChecked(self.document.solo_current_layer)
+        self.solo_checkbox.toggled.connect(self.set_solo_mode)
+        layout.addWidget(self.solo_checkbox)
+
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
 
@@ -74,6 +81,11 @@ class LayersPanel(QWidget):
 
         self.refresh_layers()
         self.select_layer(len(self.document.layers) - 1)
+
+    def set_solo_mode(self, checked):
+        """Show only the selected layer, or composite all visible layers."""
+        self.document.solo_current_layer = checked
+        self.canvas.update_pixmap()
 
     def refresh_layers(self):
         # Remove the old thumbnail widgets.
