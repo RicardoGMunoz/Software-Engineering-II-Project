@@ -1,3 +1,4 @@
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget,
@@ -10,16 +11,19 @@ from PySide6.QtWidgets import (
 
 
 class LayerThumbnail(QFrame):
-
     clicked = Signal(int)
 
-    def __init__(self, layer_number):
+    def __init__(self, number):
         super().__init__()
 
-        self.layer_number = layer_number
+        self.layer_number = number
+        self.setFixedHeight(65)
 
-        self.setFixedSize(180, 125)
-        self.setFrameShape(QFrame.Box)
+        layout = QVBoxLayout(self)
+
+        self.label = QLabel(f"Layer {number}")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.label)
 
         self.setStyleSheet("""
             QFrame {
@@ -29,129 +33,110 @@ class LayerThumbnail(QFrame):
             }
         """)
 
-        layout = QVBoxLayout(self)
-
-        label = QLabel(
-            f"Layer {layer_number}"
-        )
-
-        label.setAlignment(
-            Qt.AlignCenter
-        )
-
-        layout.addWidget(label)
-
     def mousePressEvent(self, event):
-
-        self.clicked.emit(
-            self.layer_number
-        )
+        if event.button() == Qt.MouseButton.LeftButton:
+            # Use the permanent layer number, not its list position.
+            self.clicked.emit(self.layer_number - 1)
 
         super().mousePressEvent(event)
 
 
 class LayersPanel(QWidget):
-
-    def __init__(self, parent=None):
+    def __init__(self, document, canvas, parent=None):
         super().__init__(parent)
 
-        self.layers = []
-        self.current_layer = 1
+        self.document = document
+        self.canvas = canvas
+        self.thumbnails = []
+        self.current_layer = 0
 
-        self.layout = QVBoxLayout(self)
+        layout = QVBoxLayout(self)
 
-        # New Layer button
-        self.new_layer_button = QPushButton(
-            "+ New Layer"
+        title = QLabel("Layers")
+        title.setStyleSheet(
+            "font-size: 18px; font-weight: bold;"
         )
+        layout.addWidget(title)
 
-        self.new_layer_button.clicked.connect(
-            self.add_layer
-        )
+        self.new_layer_button = QPushButton("+ New Layer")
+        self.new_layer_button.clicked.connect(self.add_layer)
+        layout.addWidget(self.new_layer_button)
 
-        self.layout.addWidget(
-            self.new_layer_button
-        )
-
-        # Scroll area
         self.scroll_area = QScrollArea()
-
-        self.scroll_area.setWidgetResizable(
-            True
-        )
+        self.scroll_area.setWidgetResizable(True)
 
         self.layer_container = QWidget()
+        self.layer_layout = QVBoxLayout(self.layer_container)
+        self.layer_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        self.layer_layout = QVBoxLayout(
-            self.layer_container
-        )
+        self.scroll_area.setWidget(self.layer_container)
+        layout.addWidget(self.scroll_area)
 
-        self.layer_layout.setAlignment(
-            Qt.AlignTop
-        )
+        self.refresh_layers()
+        self.select_layer(len(self.document.layers) - 1)
 
-        self.scroll_area.setWidget(
-            self.layer_container
-        )
+    def refresh_layers(self):
+        # Remove the old thumbnail widgets.
+        while self.layer_layout.count():
+            item = self.layer_layout.takeAt(0)
+            widget = item.widget()
 
-        self.layout.addWidget(
-            self.scroll_area
-        )
+            if widget is not None:
+                widget.deleteLater()
 
-        # Start with one layer
-        self.add_layer()
+        self.thumbnails = []
+
+        # Display newest layer first.
+        # Do not insert at index 0, because that reverses the order again.
+        for index in reversed(range(len(self.document.layers))):
+            layer = self.document.layers[index]
+
+            thumbnail = LayerThumbnail(index + 1)
+            thumbnail.label.setText(layer.name)
+            thumbnail.clicked.connect(self.select_layer)
+
+            self.thumbnails.append(thumbnail)
+            self.layer_layout.addWidget(thumbnail)
 
     def add_layer(self):
+        # Add the layer to the existing document.
+        layer = self.document.add_layer()
 
-        layer_number = len(self.layers) + 1
+        self.refresh_layers()
 
-        layer = LayerThumbnail(
-            layer_number
-        )
+        # Select the new top layer.
+        index = self.document.layers.index(layer)
+        self.select_layer(index)
 
-        layer.clicked.connect(
-            self.select_layer
-        )
+        self.canvas.update_pixmap()
 
-        self.layers.append(
-            layer
-        )
+    def select_layer(self, index):
+        if not 0 <= index < len(self.document.layers):
+            return
 
-        self.layer_layout.addWidget(
-            layer
-        )
+        self.current_layer = index
 
-        self.select_layer(
-            layer_number
-        )
+        # This is the layer BrushTool and EraserTool use.
+        self.document.current_layer = self.document.layers[index]
 
-    def select_layer(self, layer_number):
-
-        self.current_layer = layer_number
-
-        print(
-            f"Selected Layer {layer_number}"
-        )
-
-        # Highlight selected layer
-        for layer in self.layers:
-
-            if layer.layer_number == layer_number:
-
-                layer.setStyleSheet("""
+        # Highlight the selected thumbnail.
+        for thumbnail in self.thumbnails:
+            if thumbnail.layer_number - 1 == index:
+                thumbnail.setStyleSheet("""
                     QFrame {
                         background-color: #eeeeee;
                         border: 3px solid #4285f4;
                         border-radius: 5px;
                     }
                 """)
-
             else:
-
-                layer.setStyleSheet("""
+                thumbnail.setStyleSheet("""
                     QFrame {
                         background-color: white;
                         border: 2px solid #cccccc;
                         border-radius: 5px;
                     }
                 """)
+
+        # Refresh the main canvas after changing layers.
+        self.canvas.update_pixmap()

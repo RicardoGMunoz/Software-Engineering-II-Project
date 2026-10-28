@@ -63,7 +63,7 @@ class Document:
         first_layer = Layer(
             self.width,
             self.height,
-            (255, 255, 255, 255)
+            (0, 0, 0, 0)
         )
 
         self.layers.append(
@@ -209,7 +209,7 @@ class Canvas(QWidget):
                 self.document.width,
                 self.document.height
             ),
-            (0, 0, 0, 0)
+            (255, 255, 255, 255)
         )
 
         # Draw layers from bottom to top.
