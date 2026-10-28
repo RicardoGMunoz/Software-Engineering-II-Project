@@ -109,6 +109,12 @@ class AnimationEditor(QMainWindow):
             self.brush_tool.set_color
         )
 
+        self.timeline.set_document(
+            self.document,
+            self.canvas,
+            self.layers_panel,
+        )
+
         # ----------------------------------------------------
         # Center Canvas
         # ----------------------------------------------------
