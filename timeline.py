@@ -283,7 +283,7 @@ class Timeline(QWidget):
                 self.document.width,
                 self.document.height
             ),
-            (255,255,255,255),
+            (0,0,0,0), 
         )
 
         return {
