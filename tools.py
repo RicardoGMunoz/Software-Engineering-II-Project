@@ -61,7 +61,7 @@ class BrushTool(Tool):
         if not float(size).is_integer():
             raise ValueError("Brush size must be an integer")
 
-        if not self.MAX_SIZE <= size <= self.MAX_SIZE:
+        if not self.MIN_SIZE <= size <= self.MAX_SIZE:
             raise ValueError("Brush size must be between 1 and 100")
 
         self.size = int(size)
