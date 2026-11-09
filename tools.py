@@ -34,6 +34,8 @@ class BrushTool(Tool):
     Left mouse button + drag draws onto
     the current layer.
     """
+    MIN_SIZE = 1
+    MAX_SIZE = 100
 
     def __init__(self, canvas):
         super().__init__(canvas)
@@ -41,7 +43,6 @@ class BrushTool(Tool):
         self.size = 5
         self.color = (0, 0, 0, 255) # Black
         self.is_drawing = False
-
         self.last_position = None
 
     def set_color(self, color):
@@ -51,26 +52,36 @@ class BrushTool(Tool):
     # Brush Size Methods
     # ---------------------------
     def set_size(self, size):
-        self.size = max(1, int(size)) # Initial max size
-        self.update_cursor() # cursor size changes with brush size
+        if not isinstance(size, (int, float)):
+            raise TypeError("Brush size must be numeric")
+
+        if isinstance(size, bool):
+            raise TypeError("Brush size cannot ne a boolean")
+
+        if not float(size).is_integer():
+            raise ValueError("Brush size must be an integer")
+
+        if not self.MAX_SIZE <= size <= self.MAX_SIZE:
+            raise ValueError("Brush size must be between 1 and 100")
+
+        self.size = int(size)
+        self.update_cursor()
 
     def increase_size(self):
-        assert self.size > 0
-        assert self.size <= 100
-        self.size += 1 # Increase brush size by 1 int
-        self.update_cursor()
-        if self.size > 100:
-            self.size = 100
-        print(self.size)
+        if self.size < self.MAX_SIZE:
+            self.size += 1 # Increase brush size by 1 int
+        
+        self.update_cursor() # Update Cursor size along with brush size
+
+        print(self.size) 
 
     def decrease_size(self):
-        assert self.size > 0
-        assert self.size <= 100
-        self.size -= 1 # Decrease brush size by 1 int
-        self.update_cursor()
-        if self.size <= 0:
-            self.size = 1
-        print(self.size)
+        if self.size > self.MIN_SIZE:
+            self.size -= 1 # Decrease brush size by 1 int
+        
+        self.update_cursor() # Update Cursor size along with brush size
+
+        print(self.size) 
 
     def update_cursor(self):
         # Cursor diameter in screen pixels
