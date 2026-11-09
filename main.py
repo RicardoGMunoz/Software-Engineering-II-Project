@@ -127,6 +127,14 @@ class AnimationEditor(QMainWindow):
         redo_shortcut = QShortcut(QKeySequence("Ctrl+Shift+Z"), self)
         redo_shortcut.activated.connect(self.canvas.redo)
 
+        # ----------------------------------------------------
+        # Brush size shortcuts
+        # ----------------------------------------------------
+        brush_size_up = QShortcut(QKeySequence("]"),self)
+        brush_size_up.activated.connect(self.brush_tool.increase_size)
+
+        brush_size_down = QShortcut(QKeySequence("["),self)
+        brush_size_down.activated.connect(self.brush_tool.decrease_size)
 
     # --------------------------------------------------------
     # Toolbar

@@ -39,7 +39,7 @@ class BrushTool(Tool):
         super().__init__(canvas)
 
         self.size = 5
-        self.color = (0, 0, 0, 255) # RGBA
+        self.color = (0, 0, 0, 255) # Black
         self.is_drawing = False
 
         self.last_position = None
@@ -47,9 +47,30 @@ class BrushTool(Tool):
     def set_color(self, color):
         self.color = color
 
+    # ---------------------------
+    # Brush Size Methods
+    # ---------------------------
     def set_size(self, size):
-        self.size = max(1, int(size))
+        self.size = max(1, int(size)) # Initial max size
         self.update_cursor() # cursor size changes with brush size
+
+    def increase_size(self):
+        assert self.size > 0
+        assert self.size <= 100
+        self.size += 1 # Increase brush size by 1 int
+        self.update_cursor()
+        if self.size > 100:
+            self.size = 100
+        print(self.size)
+
+    def decrease_size(self):
+        assert self.size > 0
+        assert self.size <= 100
+        self.size -= 1 # Decrease brush size by 1 int
+        self.update_cursor()
+        if self.size <= 0:
+            self.size = 1
+        print(self.size)
 
     def update_cursor(self):
         # Cursor diameter in screen pixels
