@@ -89,14 +89,21 @@ class Document:
             (0, 0, 0, 0)
         )
 
-        layer.name = (
-            f"Layer {len(self.layers) + 1}"
-        )
+        # Find the position of the currently selected layer.
+        current_index = self.layers.index(self.current_layer)
 
-        self.layers.append(
-            layer
-        )
+        # Insert the new layer immediately above it.
+        new_index = current_index + 1
+        self.layers.insert(new_index, layer)
 
+        # Update layer names.
+        for index, existing_layer in enumerate(self.layers):
+            if index == 0:
+                existing_layer.name = "Background"
+            else:
+                existing_layer.name = f"Layer {index}"
+
+        # Make the new layer active.
         self.current_layer = layer
 
         return layer
