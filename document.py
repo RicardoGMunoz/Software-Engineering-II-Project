@@ -625,6 +625,8 @@ class Canvas(QWidget):
             )
         )
 
+        painter.setOpacity(0.9)
+
         painter.drawPixmap(
             int(self.pan_x),
             int(self.pan_y),

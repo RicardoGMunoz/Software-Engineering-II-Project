@@ -334,7 +334,6 @@ class Timeline(QWidget):
         restored_layers = []
 
         # Rebuild layers using the existing Layer class.
-        # document.py itself is not changed.
         from document import Layer
 
         for saved_layer in artwork["layers"]:
@@ -631,7 +630,7 @@ class Timeline(QWidget):
 
     def onion_skin(self, checked = False):
         """
-        When clicked, shows the previous, current, and next fame. 
+        When clicked, shows the previous, current, and next frame. 
         """
 
         if checked: 
