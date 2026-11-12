@@ -401,8 +401,8 @@ class Timeline(QWidget):
             if not layer["visible"]:
                 continue
 
-            # Ignore the opaque base background layer
-            if index == 0 and layer["name"] == "Background":
+            # Do not include the white Background layer.
+            if layer["name"] == "Background":
                 continue
 
             composite.alpha_composite(
@@ -411,8 +411,9 @@ class Timeline(QWidget):
 
         alpha = composite.getchannel("A")
 
+        # Make only the previous/next frame artwork 35% opaque.
         alpha = alpha.point(
-            lambda value: int(value * 1)
+            lambda value: int(value * 0.35)
         )
 
         composite.putalpha(alpha)

@@ -73,9 +73,14 @@ class Document:
             first_layer
         )
 
-        self.current_layer = (
-            first_layer
-        )
+        # Keep the white Background layer separate.
+        # Create a transparent drawing layer above it.
+        drawing_layer = self.add_layer()
+        drawing_layer.name = "Layer 1"
+
+        self.current_layer = drawing_layer
+
+        self.solo_current_layer = True
 
         # When enabled, show only the active layer while editing it.
         # Other layers remain stored and are not modified.
@@ -212,61 +217,54 @@ class Canvas(QWidget):
     # ========================================================
 
     def update_pixmap(self):
-
-        """
-        Combines the visible layers into one image
-        and converts it into a QPixmap for display.
-        """
-
-        # Use white as the canvas base so transparent parts of a layer
-        # remain easy to see while editing.
+        # Create a transparent artwork composite.
         composite = Image.new(
             "RGBA",
             (
                 self.document.width,
                 self.document.height
             ),
-            (255, 255, 255, 255)
+            (0, 0, 0, 0)
         )
 
         if self.document.solo_current_layer:
             # Isolate the selected layer. The other layers are hidden only
             # for display; their image data is preserved unchanged.
             layer = self.document.current_layer
-            if layer is not None and layer.visible:
+
+            if (
+                layer is not None
+                and layer.visible
+                and layer.name != "Background"
+            ):
                 composite.alpha_composite(layer.image)
+
         else:
-            # Normal composite view: draw visible layers from bottom to top.
+            # Combine visible drawing layers.
             for layer in self.document.layers:
                 if not layer.visible:
                     continue
 
+                if layer.name == "Background":
+                    continue
+
                 composite.alpha_composite(layer.image)
 
-        # Convert PIL image to QImage.
-        image = composite.convert(
-            "RGBA"
-        )
+        image = composite.convert("RGBA")
 
         self.qimage = QImage(
-            image.tobytes(
-                "raw",
-                "RGBA"
-            ),
+            image.tobytes("raw", "RGBA"),
             image.width,
             image.height,
             QImage.Format_RGBA8888
         )
 
-        # Copy the QImage so it owns its memory.
-        self.pixmap_original = (
-            QPixmap.fromImage(
-                self.qimage.copy()
-            )
+        self.pixmap_original = QPixmap.fromImage(
+            self.qimage.copy()
         )
 
         self.update()
-
+        
     #
     # Onion Skinning
     #
@@ -555,11 +553,8 @@ class Canvas(QWidget):
 
         painter = QPainter(self)
 
-        # Background.
-        painter.fillRect(
-            self.rect(),
-            Qt.darkGray
-        )
+        # Dark gray surrounding workspace.
+        painter.fillRect(self.rect(), Qt.darkGray)
 
         if self.pixmap_original is None:
 
@@ -568,16 +563,28 @@ class Canvas(QWidget):
             return
 
         width = int(
-            self.pixmap_original.width()
-            * self.zoom
+            self.document.width * self.zoom
         )
 
         height = int(
-            self.pixmap_original.height()
-            * self.zoom
+            self.document.height * self.zoom
         )
 
-        # Draw previous frame
+        x = int(self.pan_x)
+        y = int(self.pan_y)
+
+        # 1. Draw solid white canvas.
+        painter.setOpacity(1.0)
+
+        painter.fillRect(
+            x,
+            y,
+            width,
+            height,
+            Qt.white
+        )
+
+        # 2. Draw previous frame.
         if self.onion_previous_pixmap is not None:
 
             previous_scaled = self.onion_previous_pixmap.scaled(
@@ -587,16 +594,16 @@ class Canvas(QWidget):
                 Qt.SmoothTransformation
             )
 
-            painter.setOpacity(0.5)
+            painter.setOpacity(1.0)
 
             painter.drawPixmap(
-                int(self.pan_x),
-                int(self.pan_y),
+                x,
+                y,
                 previous_scaled
             )
-        
-        #Draw next frame
-        if self.onion_next_pixmap is not None: 
+
+        # 3. Draw next frame.
+        if self.onion_next_pixmap is not None:
 
             next_scaled = self.onion_next_pixmap.scaled(
                 width,
@@ -605,39 +612,35 @@ class Canvas(QWidget):
                 Qt.SmoothTransformation
             )
 
-            painter.setOpacity(0.5)
+            painter.setOpacity(1.0)
 
             painter.drawPixmap(
-                int(self.pan_x),
-                int(self.pan_y),
+                x,
+                y,
                 next_scaled
             )
 
-        # ----------------------------------------------------
-        # Draw Current Frame
-        # ----------------------------------------------------
-        scaled_pixmap = (
-            self.pixmap_original.scaled(
-                width,
-                height,
-                Qt.KeepAspectRatio,
-                Qt.SmoothTransformation
-            )
+        # 4. Draw current frame at full opacity.
+        scaled_pixmap = self.pixmap_original.scaled(
+            width,
+            height,
+            Qt.KeepAspectRatio,
+            Qt.SmoothTransformation
         )
 
-        painter.setOpacity(0.9)
+        painter.setOpacity(1.0)
 
         painter.drawPixmap(
-            int(self.pan_x),
-            int(self.pan_y),
+            x,
+            y,
             scaled_pixmap
         )
 
         painter.end()
 
-    # ========================================================
-    # RESIZE
-    # ========================================================
+        # ========================================================
+        # RESIZE
+        # ========================================================
 
     def resizeEvent(self, event):
 
