@@ -174,6 +174,13 @@ class Canvas(QWidget):
         self.pixmap_original = None
 
         # ----------------------------------------------------
+        # Onion Skinning 
+        # ----------------------------------------------------
+        
+        self.onion_previous_pixmap = None
+        self.onion_next_pixmap = None
+
+        # ----------------------------------------------------
         # Current Tool
         # ----------------------------------------------------
 
@@ -258,6 +265,41 @@ class Canvas(QWidget):
             )
         )
 
+        self.update()
+
+    #
+    # Onion Skinning
+    #
+    def set_onion_skin(self, previous_image = None, next_image = None):
+        """
+        Set previous and next frame as ghost images 
+    
+        """
+    
+        def convert_to_pixmap(image):
+    
+            if image is None: 
+                return None
+    
+            image = image.convert("RGBA")
+    
+            qimage = QImage(
+                image.tobytes("raw", "RGBA"),
+                image.width,
+                image.height,
+                QImage.Format_RGBA8888
+            )
+    
+            return QPixmap.fromImage(qimage.copy())
+    
+        self.onion_previous_pixmap = convert_to_pixmap(
+            previous_image
+        )
+    
+        self.onion_next_pixmap = convert_to_pixmap(
+            next_image
+        )
+    
         self.update()
 
     # ========================================================
@@ -535,6 +577,45 @@ class Canvas(QWidget):
             * self.zoom
         )
 
+        # Draw previous frame
+        if self.onion_previous_pixmap is not None:
+
+            previous_scaled = self.onion_previous_pixmap.scaled(
+                width,
+                height,
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation
+            )
+
+            painter.setOpacity(0.5)
+
+            painter.drawPixmap(
+                int(self.pan_x),
+                int(self.pan_y),
+                previous_scaled
+            )
+        
+        #Draw next frame
+        if self.onion_next_pixmap is not None: 
+
+            next_scaled = self.onion_next_pixmap.scaled(
+                width,
+                height,
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation
+            )
+
+            painter.setOpacity(0.5)
+
+            painter.drawPixmap(
+                int(self.pan_x),
+                int(self.pan_y),
+                next_scaled
+            )
+
+        # ----------------------------------------------------
+        # Draw Current Frame
+        # ----------------------------------------------------
         scaled_pixmap = (
             self.pixmap_original.scaled(
                 width,

@@ -257,7 +257,7 @@ class EraserTool(Tool):
                 x + radius,
                 y + radius,
             ),
-            fill=(255, 255, 255, 255)
+            fill=(0, 0, 0, 0)
         )
 
         self.canvas.update_pixmap()
