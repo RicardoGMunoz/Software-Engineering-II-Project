@@ -141,6 +141,10 @@ class Timeline(QWidget):
         self.right_button = QPushButton("Right")
         self.pause_button = QPushButton("Pause")
         self.stop_button = QPushButton("Stop")
+        self.onion_button = QPushButton("Onion Skinning")
+
+        self.onion_button.setCheckable(True)
+        self.onion_button.setChecked(False)
 
 
         controls_layout.addWidget(
@@ -175,11 +179,16 @@ class Timeline(QWidget):
             self.stop_button
         )
 
+        controls_layout.addWidget(
+            self.onion_button
+        )
+
         controls_layout.addStretch()
 
         main_layout.addLayout(
             controls_layout
         )
+
 
         # ----------------------------------------------------
         # Connections
@@ -217,6 +226,10 @@ class Timeline(QWidget):
             self.stop_frames
         )
 
+        self.onion_button.toggled.connect(
+            self.onion_skin
+        )
+
         # ----------------------------------------------------
         # Initial Display
         # ----------------------------------------------------
@@ -241,6 +254,8 @@ class Timeline(QWidget):
         ]
 
         self.current_frame = 0
+
+        self.update_onion_skin()
 
     # ========================================================
     # Artwork Storage
@@ -283,7 +298,7 @@ class Timeline(QWidget):
                 self.document.width,
                 self.document.height
             ),
-            (255,255,255,255),
+            (0,0,0,0), 
         )
 
         return {
@@ -319,7 +334,6 @@ class Timeline(QWidget):
         restored_layers = []
 
         # Rebuild layers using the existing Layer class.
-        # document.py itself is not changed.
         from document import Layer
 
         for saved_layer in artwork["layers"]:
@@ -357,7 +371,98 @@ class Timeline(QWidget):
             self.layers_panel.refresh()
 
         self.refresh()
+        self.update_onion_skin()
         self.frame_changed.emit(frame_index)
+
+    def create_onion_image(self, frame_index):
+        """
+        Create a 50% opacity image from the frame
+        """
+
+        if not 0 <= frame_index < len(self.frame_artwork):
+            return None
+
+        artwork = self.frame_artwork[frame_index]
+
+        if artwork is None: 
+            return None
+
+        composite = Image.new(
+            "RGBA",
+            (
+                self.document.width,
+                self.document.height
+            ),
+            (0, 0, 0, 0)
+        )
+
+        for index, layer in enumerate(artwork["layers"]):
+
+            if not layer["visible"]:
+                continue
+
+            # Do not include the white Background layer.
+            if layer["name"] == "Background":
+                continue
+
+            composite.alpha_composite(
+                layer["image"]
+            )
+
+        alpha = composite.getchannel("A")
+
+        # Make only the previous/next frame artwork 35% opaque.
+        alpha = alpha.point(
+            lambda value: int(value * 0.35)
+        )
+
+        composite.putalpha(alpha)
+
+        return composite
+
+    def update_onion_skin(self):
+        """
+        Display previous and enxt frame at 50% opacity
+        """
+
+        if self.canvas is None: 
+            return
+
+        # Onion skin diabled
+        if not self.onion_button.isChecked():
+
+            self.canvas.set_onion_skin(
+                None,
+                None
+            )
+
+            return
+
+        previous_image = None
+        next_image = None
+
+        # Previous frame
+        previous_index = self.current_frame - 1
+
+        if previous_index >= 0:
+
+            previous_image = self.create_onion_image(
+                previous_index,
+            )
+
+        # Next frame
+        next_index = self.current_frame + 1
+
+        if next_index < len(self.frame_artwork):
+
+            next_image = self.create_onion_image(
+                next_index, 
+            )
+
+        self.canvas.set_onion_skin(
+            previous_image,
+            next_image
+        )
 
     # ========================================================
     # Frame Management
@@ -523,6 +628,26 @@ class Timeline(QWidget):
 
         self.play_timer.stop()
         self.select_frame(0)
+
+    def onion_skin(self, checked = False):
+        """
+        When clicked, shows the previous, current, and next frame. 
+        """
+
+        if checked: 
+
+            self.onion_button.setText(
+                "Onion Skin: ON"
+            )
+
+        else: 
+
+            self.onion_button.setText(
+                "Onion Skinning"
+            )
+
+        self.update_onion_skin()
+
 
     # ========================================================
     # UI
