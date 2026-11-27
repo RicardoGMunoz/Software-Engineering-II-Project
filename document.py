@@ -75,16 +75,19 @@ class Document:
 
         # Keep the white Background layer separate.
         # Create a transparent drawing layer above it.
+
+        self.current_layer = first_layer
+        self.solo_current_layer = True
+
         drawing_layer = self.add_layer()
         drawing_layer.name = "Layer 1"
 
         self.current_layer = drawing_layer
 
-        self.solo_current_layer = True
+        
 
         # When enabled, show only the active layer while editing it.
         # Other layers remain stored and are not modified.
-        self.solo_current_layer = True
 
     def add_layer(self):
 
