@@ -6,8 +6,8 @@ import pytest
 
 from PySide6.QtWidgets import QApplication
 
-from tools import BrushTool
-from document import Document, Canvas
+from controllers.tools import BrushTool
+from models.document import Document, Canvas
 
 
 @pytest.fixture(scope="session")

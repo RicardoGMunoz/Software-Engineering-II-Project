@@ -8,8 +8,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from memento import DocumentMemento
-from history import HistoryCaretaker
+from models.memento import DocumentMemento
+from models.history import HistoryCaretaker
 
 
 # ============================================================

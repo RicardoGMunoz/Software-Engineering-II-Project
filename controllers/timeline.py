@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
 )
 
 from copy import deepcopy
-
 from PIL import Image
 
 class FramePrototype: 
@@ -334,8 +333,8 @@ class Timeline(QWidget):
         restored_layers = []
 
         # Rebuild layers using the existing Layer class.
-        from document import Layer
-
+        from models.document import Layer # THIS SHOULD BE AT THE TOP OF THE FILE
+ 
         for saved_layer in artwork["layers"]:
 
             layer = Layer(

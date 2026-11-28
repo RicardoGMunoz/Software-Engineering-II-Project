@@ -18,10 +18,10 @@ from PySide6.QtGui import (
     QKeySequence,
 )
 
-from document import Canvas, Document
-from timeline import Timeline
-from tools import BrushTool, EraserTool, PanTool
-from layers import LayersPanel
+from models.document import Canvas, Document
+from controllers.timeline import Timeline
+from controllers.tools import BrushTool, EraserTool, PanTool
+from models.layers import LayersPanel
 
 
 class AnimationEditor(QMainWindow):
