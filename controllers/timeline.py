@@ -1,3 +1,7 @@
+'''
+Timeline files handles all functionalities of the timeline. 
+Includes all the buttons that manages the frames, a scroll area for the frames, artwork storage and onion skinning. 
+'''
 from PySide6.QtCore import Signal, QTimer, Qt
 from PySide6.QtWidgets import (
     QWidget,
@@ -241,7 +245,7 @@ class Timeline(QWidget):
 
     def set_document(self, document, canvas, layers_panel = None):
         """
-        Connect timeline to existin application
+        Connect timeline to existing application
         """
 
         self.document = document

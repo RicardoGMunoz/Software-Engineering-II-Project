@@ -1,3 +1,6 @@
+'''
+Main file is for running the application.
+'''
 import sys
 
 from PySide6.QtWidgets import (

@@ -1,6 +1,5 @@
 '''
-Move the GUI code from main.py 
-to this file
+Creates the UI that users will see when using the application
 '''
 
 from PySide6.QtCore import Qt, QTimer, Signal

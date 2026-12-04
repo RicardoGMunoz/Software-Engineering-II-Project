@@ -1,3 +1,6 @@
+'''
+File handles all canvas tools from the brush, eraser, and panning tool. 
+'''
 from PIL import ImageDraw
 
 from PySide6.QtCore import Qt

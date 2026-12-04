@@ -1,4 +1,7 @@
-
+'''
+Create the layer panel to handle adding new layers and seeing all layers at once 
+or just one specific layer.
+'''
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget,

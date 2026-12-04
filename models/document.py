@@ -1,3 +1,7 @@
+'''
+Document file handles the canvas, artwork, layers, and the undo/redo function.
+Also handles the onion skinning artwork as well.
+'''
 from PIL import Image
 
 from PySide6.QtCore import Qt
